@@ -1,0 +1,48 @@
+services:
+  server:
+    build:
+      context: ./server
+    restart: unless-stopped
+    environment:
+      PORT: 4000
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
+      JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-1h}
+      REFRESH_EXPIRES_IN_DAYS: ${REFRESH_EXPIRES_IN_DAYS:-30}
+      DB_PATH: /app/data/app.db
+      PUBLIC_URL: ${PUBLIC_URL:-}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-leviatas@gmail.com}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      SPOTIFY_CLIENT_ID: ${SPOTIFY_CLIENT_ID:-}
+      SPOTIFY_CLIENT_SECRET: ${SPOTIFY_CLIENT_SECRET:-}
+      TZ: America/Argentina/Buenos_Aires
+    volumes:
+      - server_data:/app/data
+
+  # nginx: sirve la web y pasa /api al backend. Es lo único que publica un
+  # puerto (para entrar por la red local o Tailscale).
+  web:
+    build:
+      context: ./web
+      args:
+        VITE_APP_VERSION: ${APP_VERSION:-}
+    restart: unless-stopped
+    ports:
+      - "${WEB_PORT:-8090}:80"
+    depends_on:
+      - server
+
+  # Publicación por Cloudflare Tunnel (perfil "tunnel": prod.sh lo activa si
+  # CLOUDFLARE_TUNNEL_TOKEN está seteado). En el public hostname del tunnel
+  # apuntá el servicio a http://web:80. No abre puertos en el router.
+  tunnel:
+    image: cloudflare/cloudflared:latest
+    profiles: ["tunnel"]
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:-}
+    depends_on:
+      - web
+
+volumes:
+  server_data:

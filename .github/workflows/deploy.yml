@@ -1,0 +1,28 @@
+name: Deploy
+
+# Corre en un runner self-hosted registrado para ESTE repo en el servidor
+# (Settings → Actions → Runners). Ejecuta prod.sh en el clon del servidor.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-main
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: self-hosted
+    timeout-minutes: 40
+    steps:
+      - name: Deploy con prod.sh
+        run: |
+          DEPLOY_DIR="${{ vars.DEPLOY_DIR }}"
+          DEPLOY_DIR="${DEPLOY_DIR:-$HOME/proyectos/MisProyectos/el-animador}"
+          if [ ! -d "$DEPLOY_DIR/.git" ]; then
+            echo "::error::No existe un repo git en $DEPLOY_DIR. Configurá la variable DEPLOY_DIR en GitHub (Settings → Secrets and variables → Actions → Variables)."
+            exit 1
+          fi
+          cd "$DEPLOY_DIR"
+          ./prod.sh
